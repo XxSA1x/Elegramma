@@ -15,6 +15,7 @@
   <!-- Firebase (compat SDK — проще для одного файла) -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script>
     // Если основной CDN не загрузился (например, проблемы с сетью) — пробуем запасной
@@ -1246,6 +1247,143 @@
       outline-offset: 3px;
     }
 
+
+    /* ---------- Экран входа ---------- */
+    .auth-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 2500;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow-y: auto;
+    }
+
+    .auth-screen::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: var(--text);
+      opacity: .07;
+      -webkit-mask-image: var(--wallpaper-img);
+      mask-image: var(--wallpaper-img);
+      -webkit-mask-size: 1040px auto;
+      mask-size: 1040px auto;
+    }
+
+    :root[data-wallpaper="off"] .auth-screen::before {
+      display: none;
+    }
+
+    .auth-card {
+      position: relative;
+      width: 100%;
+      max-width: 380px;
+      text-align: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 30px 26px 26px;
+      box-shadow: var(--shadow);
+    }
+
+    .auth-card img {
+      width: 68px;
+      height: 68px;
+      border-radius: 18px;
+      display: block;
+      margin: 0 auto 14px;
+    }
+
+    .auth-card h1 {
+      margin: 0 0 6px;
+      font-size: 28px;
+      font-weight: 600;
+    }
+
+    .auth-card .lead {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+      margin: 0 0 18px;
+    }
+
+    .auth-card .seg {
+      margin-bottom: 16px;
+    }
+
+    .auth-card input {
+      text-align: left;
+    }
+
+    .auth-error {
+      color: var(--danger-text);
+      font-size: 13px;
+      line-height: 1.45;
+      margin: 12px 0 0;
+      min-height: 0;
+    }
+
+    .auth-error:empty {
+      display: none;
+    }
+
+    .btn[disabled] {
+      opacity: .6;
+      cursor: default;
+      filter: none;
+    }
+
+    /* ---------- Аккаунт в настройках ---------- */
+    .account-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .account-row b {
+      display: block;
+      font-size: 15px;
+    }
+
+    .account-row small {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    #pw-form {
+      margin-top: 10px;
+    }
+
+    #pw-form input {
+      margin-bottom: 8px;
+    }
+
+    .pw-msg {
+      font-size: 12.5px;
+      margin: 8px 0 0;
+      line-height: 1.4;
+    }
+
+    .pw-msg.ok {
+      color: var(--ok-text);
+    }
+
+    .pw-msg.err {
+      color: var(--danger-text);
+    }
+
+    #uid-text {
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 11px;
+      word-break: break-all;
+      color: var(--text);
+    }
+
     /* ---------- Админка ---------- */
     #admin {
       position: fixed;
@@ -1408,6 +1546,30 @@
 
 <body>
 
+  <!-- ============ ВХОД В АККАУНТ ============ -->
+  <div id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <img id="auth-logo" alt="" width="68" height="68" />
+      <h1 class="display">Elegram</h1>
+      <p id="auth-loading" class="lead">Проверяю вход…</p>
+
+      <form id="auth-form" class="hidden" novalidate>
+        <p class="lead" id="auth-lead">Войди в свой аккаунт, чтобы писать в чатах.</p>
+        <div class="seg" id="auth-seg">
+          <button type="button" data-auth-mode="login" aria-pressed="true">Вход</button>
+          <button type="button" data-auth-mode="register" aria-pressed="false">Регистрация</button>
+        </div>
+        <input type="text" id="auth-nick" placeholder="Ник" maxlength="24" autocomplete="username" autocapitalize="off"
+          spellcheck="false" />
+        <input type="password" id="auth-pass" placeholder="Пароль" autocomplete="current-password" />
+        <input type="password" id="auth-pass2" class="hidden" placeholder="Повтори пароль"
+          autocomplete="new-password" />
+        <button type="submit" class="btn" id="auth-submit">Войти</button>
+      </form>
+      <p class="auth-error" id="auth-error" role="alert"></p>
+    </div>
+  </div>
+
   <div id="app">
 
     <!-- ============ ЛЕВАЯ ПЛИТКА: ЧАТЫ ============ -->
@@ -1443,7 +1605,7 @@
         </button>
         <span id="version-badge"><img alt=""
             src="data:image/png;base64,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" />Elegram
-          v0.16.0</span>
+          v0.17.0</span>
       </div>
     </aside>
 
@@ -1505,7 +1667,6 @@
       <p class="eyebrow">Своя комната</p>
       <h1 class="display">Заходи в чат</h1>
       <p class="lead">Текст видно только тем, у кого есть код комнаты.</p>
-      <input type="text" id="name-input" placeholder="Как тебя называть?" maxlength="24" />
       <input type="text" id="room-input" placeholder="Название комнаты (придумайте с друзьями)" maxlength="40" />
       <button class="btn" id="join-btn">Войти в чат</button>
       <button class="btn btn-secondary" id="newchat-close" style="margin-top:10px;">Отмена</button>
@@ -1518,6 +1679,24 @@
     <div class="modal-card">
       <h2 class="display">Настройки</h2>
       <p class="lead">Оформление сохраняется на этом устройстве.</p>
+
+      <div class="set-block" id="account-block">
+        <p class="eyebrow">Аккаунт</p>
+        <div class="account-row">
+          <span class="avatar" id="account-avatar">?</span>
+          <div><b id="account-nick"></b><small>вход по нику и паролю</small></div>
+        </div>
+        <button type="button" class="btn btn-secondary" id="pw-toggle">Сменить пароль</button>
+        <div id="pw-form" class="hidden">
+          <input type="password" id="pw-current" placeholder="Текущий пароль" autocomplete="current-password" />
+          <input type="password" id="pw-new" placeholder="Новый пароль (минимум 6 символов)"
+            autocomplete="new-password" />
+          <button type="button" class="btn" id="pw-save">Сохранить пароль</button>
+          <p class="pw-msg" id="pw-msg"></p>
+        </div>
+        <button type="button" class="btn btn-secondary danger" id="logout-btn" style="margin-top:8px;">Выйти из
+          аккаунта</button>
+      </div>
 
       <div class="set-block">
         <p class="eyebrow">Тема</p>
@@ -1543,6 +1722,9 @@
 
       <p class="hint hidden" id="admin-link-wrap" style="margin:0 0 14px; text-align:center;">
         <a href="#" id="admin-link" style="color:var(--accent-ui); text-decoration:none;">⚙ Управление комнатами</a>
+        <br><span style="display:block; margin-top:10px;">Твой UID (нужен для правил Firebase):<br><span
+            id="uid-text"></span> · <a href="#" id="uid-copy"
+            style="color:var(--accent-ui); text-decoration:none;">копировать</a></span>
       </p>
       <button class="btn btn-secondary" id="settings-close">Готово</button>
     </div>
@@ -1640,6 +1822,7 @@
 
     let db, unsubscribe, unsubscribeSettings;
     let myName = "", roomId = "general";
+    let auth = null, myUid = null;
     let goldEnabled = false, goldName = "";
 
     function applyGoldStyling() {
@@ -1680,33 +1863,33 @@
       try {
         firebase.initializeApp(firebaseConfig);
         db = firebase.firestore();
+        auth = firebase.auth();
         if (!supabaseClient && window.supabase) {
           supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         }
         return true;
       } catch (e) {
-        document.getElementById('join-hint').textContent =
-          "Firebase пока не настроен — вставь свои ключи в код (см. инструкцию).";
-        openNewChat();
+        const msg = "Не удалось подключиться к Firebase. Проверь интернет и ключи в коде.";
+        document.getElementById('join-hint').textContent = msg;
+        document.getElementById('auth-error').textContent = msg;
         return false;
       }
     }
 
     // ---------- Join ----------
     document.getElementById('join-btn').addEventListener('click', () => {
-      const name = document.getElementById('name-input').value.trim();
       const room = document.getElementById('room-input').value.trim() || "general";
-      if (!name) {
-        document.getElementById('join-hint').textContent = "Введи имя, чтобы продолжить.";
+      if (!myUid) {
+        document.getElementById('join-hint').textContent = "Сначала войди в аккаунт.";
         return;
       }
-      performJoin(name, room);
+      performJoin(myName, room);
     });
 
     let currentRoom = null;
 
     function performJoin(name, room) {
-      if (!initFirebase()) return;
+      if (!initFirebase() || !myUid) return;
       if (unsubscribe) {unsubscribe(); unsubscribe = null;}
       if (unsubscribeSettings) {unsubscribeSettings(); unsubscribeSettings = null;}
       myName = name;
@@ -1718,7 +1901,6 @@
         lastActive: firebase.firestore.FieldValue.serverTimestamp()
       }, {merge: true}).catch(() => { });
       saveRoomToHistory(roomId, name);
-      try {localStorage.setItem('elegram_last_name', name);} catch (e) { }
       closeNewChat();
       closeMsgMenu();
       clearReply();
@@ -1735,10 +1917,12 @@
 
     // ---------- История чатов (хранится локально, только на этом устройстве) ----------
     const HISTORY_KEY = 'elegram_room_history';
+    function historyKey() {return HISTORY_KEY + '_' + (myUid || 'anon');}
 
     function getRoomHistory() {
       try {
-        return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+        if (!myUid) return [];
+        return JSON.parse(localStorage.getItem(historyKey()) || '[]');
       } catch (e) {return [];}
     }
 
@@ -1748,7 +1932,7 @@
         history = history.filter(item => item.roomId !== roomId);
         history.unshift({roomId, name, lastVisited: Date.now()});
         history = history.slice(0, 100);
-        localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+        localStorage.setItem(historyKey(), JSON.stringify(history));
       } catch (e) { /* localStorage может быть недоступен — не критично */}
     }
 
@@ -1771,7 +1955,7 @@
     <div class="chat-tile${item.roomId === currentRoom ? ' active' : ''}" role="button" tabindex="0"
          data-room="${escapeHtml(item.roomId)}" data-name="${escapeHtml(item.name || '')}">
       <span class="avatar">${escapeHtml((Array.from(item.roomId)[0] || '#').toUpperCase())}</span>
-      <span class="tile-text"><b>#${escapeHtml(item.roomId)}</b><small>${escapeHtml(item.name || '')}</small></span>
+      <span class="tile-text"><b>#${escapeHtml(item.roomId)}</b></span>
       <button type="button" class="tile-del" title="Убрать из списка" aria-label="Убрать чат из списка">
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.6 9a1 1 0 0 0 1 .9h4.8a1 1 0 0 0 1-.9L12 4"/></svg>
       </button>
@@ -2041,7 +2225,7 @@
 
     function renderMessage(data, id) {
       const msg = Object.assign({}, data, {id});
-      const mine = msg.name === myName;
+      const mine = isMine(msg);
       const wrap = document.createElement('div');
       wrap.className = 'msg ' + (mine ? 'mine' : 'theirs');
       wrap.dataset.id = id;
@@ -2165,7 +2349,7 @@
               const nextEl = next ? findMsgEl(next.id) : null;
               if (nextEl) list.insertBefore(el, nextEl); else list.appendChild(el);
               added.push(el);
-              if (data.name !== myName) incoming = true;
+              if (!isMine(data)) incoming = true;
               lastSeenId = id;
             } else if (ch.type === 'modified') {
               const el = findMsgEl(id);
@@ -2205,6 +2389,7 @@
       try {
         await db.collection('rooms').doc(roomId).collection('messages').add({
           name: myName,
+          uid: myUid,
           timestamp: firebase.firestore.FieldValue.serverTimestamp(),
           ...(replyTo ? {replyTo} : {}),
           ...data
@@ -2427,12 +2612,8 @@
 
     /* ====================== НОВЫЙ ЧАТ ====================== */
     function openNewChat() {
-      const nameInput = document.getElementById('name-input');
-      if (!nameInput.value) {
-        try {nameInput.value = localStorage.getItem('elegram_last_name') || '';} catch (e) { }
-      }
       document.getElementById('newchat-overlay').classList.remove('hidden');
-      (nameInput.value ? document.getElementById('room-input') : nameInput).focus();
+      document.getElementById('room-input').focus();
     }
     function closeNewChat() {
       document.getElementById('newchat-overlay').classList.add('hidden');
@@ -2442,9 +2623,6 @@
     document.getElementById('newchat-close').addEventListener('click', closeNewChat);
     document.getElementById('room-input').addEventListener('keydown', e => {
       if (e.key === 'Enter') document.getElementById('join-btn').click();
-    });
-    document.getElementById('name-input').addEventListener('keydown', e => {
-      if (e.key === 'Enter') document.getElementById('room-input').focus();
     });
 
     /* ====================== НАСТРОЙКИ ====================== */
@@ -2540,7 +2718,7 @@
         id: 'edit',
         icon: ICON_EDIT,
         label: () => 'Изменить',
-        available: m => !!m.id && m.type === 'text' && m.name === myName,   // только свой текст
+        available: m => !!m.id && m.type === 'text' && isMine(m),   // только свой текст
         run: m => setEdit(m)
       },
       {
@@ -2548,7 +2726,7 @@
         icon: ICON_TRASH,
         danger: true,
         label: () => 'Удалить',
-        available: m => !!m.id && m.name === myName,   // только свои сообщения
+        available: m => !!m.id && isMine(m),   // только свои сообщения
         run: async m => {
           try {
             await db.collection('rooms').doc(roomId).collection('messages').doc(m.id).delete();
@@ -2712,7 +2890,7 @@
     /* ====================== УДАЛЕНИЕ ЧАТА ИЗ СПИСКА ====================== */
     function removeRoomFromHistory(room) {
       try {
-        localStorage.setItem(HISTORY_KEY, JSON.stringify(getRoomHistory().filter(i => i.roomId !== room)));
+        localStorage.setItem(historyKey(), JSON.stringify(getRoomHistory().filter(i => i.roomId !== room)));
       } catch (e) { }
     }
 
@@ -2853,10 +3031,228 @@
       setTimeout(finish, 1100);
     }
 
+    /* ====================== АККАУНТЫ ====================== */
+    /* Ник превращается в служебный адрес вида u…@elegram-nick.app — Firebase хранит пароль,
+       а его уникальность гарантирует, что два человека не займут один ник. */
+    function cyrb53(str, seed) {
+      let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+      for (let i = 0, ch; i < str.length; i++) {
+        ch = str.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+    }
+    function normalizeNick(raw) {return String(raw || '').normalize('NFKC').trim().replace(/\s+/g, ' ');}
+    function nickKey(nick) {return normalizeNick(nick).toLowerCase();}
+    function nickToEmail(nick) {
+      const k = nickKey(nick);
+      return 'u' + cyrb53(k, 1).toString(36) + cyrb53(k, 2).toString(36) + cyrb53(k, 3).toString(36) + '@elegram-nick.app';
+    }
+    const NICK_RE = /^[\p{L}\p{N}_.\- ]{2,24}$/u;
+
+    function isMine(m) {
+      return m.uid ? m.uid === myUid : (!!myName && m.name === myName);
+    }
+
+    function mapAuthError(e) {
+      switch (e && e.code) {
+        case 'auth/email-already-in-use': return 'Этот ник уже занят. Придумай другой или войди в свой аккаунт.';
+        case 'auth/invalid-credential':
+        case 'auth/wrong-password':
+        case 'auth/user-not-found':
+        case 'auth/invalid-login-credentials': return 'Неверный ник или пароль.';
+        case 'auth/weak-password': return 'Пароль слишком простой — минимум 6 символов.';
+        case 'auth/too-many-requests': return 'Слишком много попыток. Подожди немного и попробуй снова.';
+        case 'auth/network-request-failed': return 'Нет связи с сервером. Проверь интернет или VPN.';
+        case 'auth/operation-not-allowed': return 'В Firebase не включён вход по паролю: Authentication → Sign-in method → Email/Password.';
+        case 'auth/requires-recent-login': return 'Войди заново и повтори.';
+        case 'auth/user-disabled': return 'Этот аккаунт отключён.';
+        default: return 'Ошибка: ' + ((e && (e.message || e.code)) || e);
+      }
+    }
+
+    const authScreen = document.getElementById('auth-screen');
+    const authForm = document.getElementById('auth-form');
+    let authMode = 'login', registering = false;
+
+    document.getElementById('auth-logo').src = document.querySelector('#version-badge img').src;
+
+    function setAuthError(t) {document.getElementById('auth-error').textContent = t || '';}
+    function setAuthMode(mode) {
+      authMode = mode;
+      document.querySelectorAll('#auth-seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.authMode === mode)));
+      const reg = mode === 'register';
+      document.getElementById('auth-pass2').classList.toggle('hidden', !reg);
+      document.getElementById('auth-pass').autocomplete = reg ? 'new-password' : 'current-password';
+      document.getElementById('auth-submit').textContent = reg ? 'Создать аккаунт' : 'Войти';
+      document.getElementById('auth-lead').textContent = reg
+        ? 'Придумай ник и пароль. По нику тебя будут узнавать в чатах, его нельзя будет занять другому.'
+        : 'Войди в свой аккаунт, чтобы писать в чатах.';
+      setAuthError('');
+    }
+    function showAuthForm() {
+      authScreen.classList.remove('hidden');
+      document.getElementById('auth-loading').classList.add('hidden');
+      authForm.classList.remove('hidden');
+      setTimeout(() => document.getElementById('auth-nick').focus(), 30);
+    }
+    document.getElementById('auth-seg').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (b) setAuthMode(b.dataset.authMode);
+    });
+
+    authForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!auth) {setAuthError('Нет подключения к Firebase.'); return;}
+      const nick = normalizeNick(document.getElementById('auth-nick').value);
+      const pass = document.getElementById('auth-pass').value;
+      const pass2 = document.getElementById('auth-pass2').value;
+      if (!NICK_RE.test(nick)) {setAuthError('Ник: от 2 до 24 символов — буквы, цифры, пробел, «_», «-», «.».'); return;}
+      if (pass.length < 6) {setAuthError('Пароль — минимум 6 символов.'); return;}
+      if (authMode === 'register' && pass !== pass2) {setAuthError('Пароли не совпадают.'); return;}
+      setAuthError('');
+      const btn = document.getElementById('auth-submit');
+      btn.disabled = true;
+      try {
+        const email = nickToEmail(nick);
+        if (authMode === 'register') {
+          registering = true;
+          const cred = await auth.createUserWithEmailAndPassword(email, pass);
+          await cred.user.updateProfile({displayName: nick});
+          await cred.user.getIdToken(true);       // чтобы ник попал в токен (его проверяют правила базы)
+          registering = false;
+          await enterAccount(auth.currentUser);
+        } else {
+          await auth.signInWithEmailAndPassword(email, pass);   // дальше сработает onAuthStateChanged
+        }
+      } catch (err) {
+        registering = false;
+        setAuthError(mapAuthError(err));
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    function onAuthChanged(user) {
+      if (!user) {signedOutCleanup(); showAuthForm(); return;}
+      if (registering) return;                      // регистрация сама доведёт профиль и войдёт
+      enterAccount(user);
+    }
+
+    async function enterAccount(user) {
+      let nick = user.displayName;
+      if (!nick) {
+        try {const d = await db.collection('users').doc(user.uid).get(); nick = d.exists ? d.data().nick : '';} catch (e) { }
+      }
+      if (!nick) {
+        await auth.signOut();
+        setAuthError('У этого аккаунта нет ника. Зарегистрируйся заново.');
+        return;
+      }
+      const same = myUid === user.uid && myName === nick;
+      myUid = user.uid; myName = nick;
+      if (same && authScreen.classList.contains('hidden')) return;
+
+      migrateLegacyHistory();
+      ensureUserDoc(user, nick);
+      document.getElementById('account-nick').textContent = nick;
+      document.getElementById('account-avatar').textContent = (Array.from(nick)[0] || '?').toUpperCase();
+      document.getElementById('uid-text').textContent = user.uid;
+      document.getElementById('auth-pass').value = '';
+      document.getElementById('auth-pass2').value = '';
+      setAuthError('');
+      authScreen.classList.add('hidden');
+      renderRoomHistory();
+      if (getRoomHistory().length === 0) openNewChat();
+    }
+
+    /* Профиль в базе: пригодится для аватарок и личных сообщений */
+    async function ensureUserDoc(user, nick) {
+      try {
+        const ref = db.collection('users').doc(user.uid);
+        const d = await ref.get();
+        if (!d.exists) await ref.set({nick, nickKey: nickKey(nick), createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+      } catch (e) { /* правила ещё не настроены — на чат не влияет */}
+    }
+
+    /* Список чатов, который был на этом устройстве до аккаунтов, достаётся первому вошедшему */
+    function migrateLegacyHistory() {
+      try {
+        const old = localStorage.getItem(HISTORY_KEY);
+        if (!old) return;
+        if (!localStorage.getItem(historyKey())) {
+          const items = JSON.parse(old).map(i => ({roomId: i.roomId, name: myName, lastVisited: i.lastVisited || 0}));
+          localStorage.setItem(historyKey(), JSON.stringify(items));
+        }
+        localStorage.removeItem(HISTORY_KEY);
+      } catch (e) { }
+    }
+
+    function signedOutCleanup() {
+      if (unsubscribe) {unsubscribe(); unsubscribe = null;}
+      if (unsubscribeSettings) {unsubscribeSettings(); unsubscribeSettings = null;}
+      currentRoom = null; myUid = null; myName = '';
+      clearReply(); closeMsgMenu();
+      ['newchat-overlay', 'settings-overlay', 'participants-overlay', 'confirm-overlay', 'admin'].forEach(id =>
+        document.getElementById(id).classList.add('hidden'));
+      document.getElementById('chat').classList.add('hidden');
+      document.getElementById('no-chat').classList.remove('hidden');
+      document.body.classList.remove('chat-open');
+      document.getElementById('messages').innerHTML = '';
+      document.getElementById('chat-search').value = '';
+      renderRoomHistory();
+    }
+
+    /* ---- Настройки аккаунта ---- */
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      const yes = await askConfirm({
+        title: 'Выйти из аккаунта?',
+        text: 'Чтобы зайти снова, понадобятся ник и пароль.',
+        okLabel: 'Выйти', danger: true
+      });
+      if (!yes) return;
+      closeSettings();
+      try {await auth.signOut();} catch (e) {showToast('Не удалось выйти');}
+    });
+    document.getElementById('pw-toggle').addEventListener('click', () => {
+      document.getElementById('pw-form').classList.toggle('hidden');
+      document.getElementById('pw-msg').textContent = '';
+    });
+    document.getElementById('pw-save').addEventListener('click', async () => {
+      const msg = document.getElementById('pw-msg');
+      const setMsg = (t, ok) => {msg.textContent = t; msg.className = 'pw-msg ' + (ok ? 'ok' : 'err');};
+      const user = auth && auth.currentUser;
+      const cur = document.getElementById('pw-current').value;
+      const next = document.getElementById('pw-new').value;
+      if (!user) return;
+      if (!cur) {setMsg('Введи текущий пароль.'); return;}
+      if (next.length < 6) {setMsg('Новый пароль — минимум 6 символов.'); return;}
+      try {
+        const cred = firebase.auth.EmailAuthProvider.credential(user.email, cur);
+        await user.reauthenticateWithCredential(cred);
+        await user.updatePassword(next);
+        document.getElementById('pw-current').value = ''; document.getElementById('pw-new').value = '';
+        setMsg('Пароль изменён.', true);
+      } catch (err) {
+        const wrong = ['auth/invalid-credential', 'auth/wrong-password', 'auth/invalid-login-credentials'].includes(err && err.code);
+        setMsg(wrong ? 'Текущий пароль неверный.' : mapAuthError(err));
+      }
+    });
+    document.getElementById('uid-copy').addEventListener('click', async e => {
+      e.preventDefault();
+      const ok = await copyText(document.getElementById('uid-text').textContent);
+      showToast(ok ? 'UID скопирован' : 'Не удалось скопировать');
+    });
+
     /* ====================== ЗАПУСК ====================== */
     function initApp() {
       renderRoomHistory();
-      if (getRoomHistory().length === 0) openNewChat();
+      if (!initFirebase()) {
+        document.getElementById('auth-loading').classList.add('hidden');
+        return;
+      }
+      auth.onAuthStateChanged(onAuthChanged);
     }
 
     initApp();
